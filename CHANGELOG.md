@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.0](https://github.com/rak200/.github/compare/2.19.0...2.20.0) (2026-11-29)
+
+
+### Features
+
+* every file that opens with a shebang is executable ([#170](https://github.com/rak200/.github/issues/170)) ([6c4ed95](https://github.com/rak200/.github/commit/6c4ed95bea0e6bfe31928775ff73e89d6c2d05a0))
+
 ## [2.19.0](https://github.com/rak200/.github/compare/2.18.0...2.19.0) (2026-10-04)
 
 
