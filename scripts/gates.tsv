@@ -62,6 +62,7 @@ base	conformance	The pinned scaffold is not obsolete	gate	${{ hashFiles('.rak200
 base	conformance	The pinned pipeline is not obsolete	gate		rak200/utils#30
 base	conformance	README mirror badges match their sources	gate		rak200/utils#19 rak200/utils#20
 base	conformance	The manifest declares the license LICENSE grants	gate		rak200/utils#78
+base	conformance	Every file that opens with a shebang is executable	gate		owed
 base	conformance	A repository with src/ has docs/	gate		rak200/caster#39
 base	conformance	Public symbols appear in docs/	gate	inputs.symbol-pattern != ''	rak200/caster#6
 base	conformance	The PR title is a Conventional Commit	gate	github.event_name == 'pull_request'	rak200/caster#8
