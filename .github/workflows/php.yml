@@ -93,20 +93,43 @@ jobs:
         run: composer validate --no-check-publish
 
       # Libraries commit no composer.lock, so the key is the manifest plus the runtime.
-      # Composer's cache holds package archives, not a resolution: a restored cache
-      # skips downloads while resolution still happens from scratch.
+      # Two of Composer's caches are kept. The archives save downloads, and the repository
+      # metadata saves API calls, which is the one that matters. Composer reads the
+      # composer.json of every tag of a VCS package through api.github.com, with this
+      # job's token, and that token's quota is per repository and shared by every job of
+      # every run. Measured on rak200/sql-builder, whose four VCS packages carry 106 tags:
+      # 261 calls per install with the archives alone, 28 with the metadata as well. With
+      # the archives alone, the sixth run inside one hour exhausted the quota. A tag's
+      # metadata cannot go stale, because the tag ruleset refuses to move a tag. Neither
+      # cache holds a resolution, which still happens from scratch. rak200/.github#173
       - name: Composer cache directory
         id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "files=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+          echo "repo=$(composer config cache-repo-dir)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
+          path: |
+            ${{ steps.composer-cache.outputs.files }}
+            ${{ steps.composer-cache.outputs.repo }}
           key: composer-${{ matrix.os }}-php${{ matrix.php }}-${{ hashFiles('composer.json') }}
           restore-keys: |
             composer-${{ matrix.os }}-php${{ matrix.php }}-
 
       - name: composer install
         run: composer install --prefer-dist --no-progress
+
+      # An exhausted quota fails as anything but itself: Composer reports that it could
+      # not authenticate, and gitleaks that it needs a license. This line is what tells
+      # either apart from a real credential problem. Reading the quota costs none of it,
+      # and the step cannot fail the job. rak200/.github#173
+      - name: GitHub API quota left
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api rate_limit --jq '.resources.core | "API quota for this repository: \(.used) of \(.limit) used, \(.remaining) left, resets at \(.reset | todate)"' \
+            || echo "the API quota could not be read"
 
       # Layer 1 states that CI asserts the task vocabulary. Until the utils pilot,
       # nothing did — the sentence described a check that was never written.
@@ -576,20 +599,33 @@ jobs:
           tools: composer:v2
 
       # Libraries commit no composer.lock, so the key is the manifest plus the runtime.
-      # Composer's cache holds package archives, not a resolution: a restored cache
-      # skips downloads while resolution still happens from scratch.
+      # The repository metadata is cached beside the archives for the reason the matrix
+      # job gives: it is what keeps an install from spending the API quota.
       - name: Composer cache directory
         id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "files=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+          echo "repo=$(composer config cache-repo-dir)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
+          path: |
+            ${{ steps.composer-cache.outputs.files }}
+            ${{ steps.composer-cache.outputs.repo }}
           key: composer-ubuntu-latest-php${{ fromJSON(inputs.php-versions)[0] }}-${{ hashFiles('composer.json') }}
           restore-keys: |
             composer-ubuntu-latest-php${{ fromJSON(inputs.php-versions)[0] }}-
 
       - name: composer install
         run: composer install --prefer-dist --no-progress
+
+      # The matrix job's quota line, for the same reason. rak200/.github#173
+      - name: GitHub API quota left
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api rate_limit --jq '.resources.core | "API quota for this repository: \(.used) of \(.limit) used, \(.remaining) left, resets at \(.reset | todate)"' \
+            || echo "the API quota could not be read"
 
       # Mutation runs over the CHANGED LINES on a pull request and in full off that
       # path. A full run is tens of minutes on a real library (~27 on rak200/utils),
