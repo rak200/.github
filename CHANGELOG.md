@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.1](https://github.com/rak200/.github/compare/2.20.0...2.20.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* cache Composer's repository metadata, so a burst of runs keeps its API quota ([#174](https://github.com/rak200/.github/issues/174)) ([2e124a0](https://github.com/rak200/.github/commit/2e124a0d74dc79d2edf3b9895396385e1412dec8))
+
 ## [2.20.0](https://github.com/rak200/.github/compare/2.19.0...2.20.0) (2026-11-29)
 
 
