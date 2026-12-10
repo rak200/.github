@@ -27,13 +27,21 @@ check keeps a stable name.
   language calls it directly.
 - **`php.yml`** and **`js.yml`** — call `base.yml`, add that language's matrix (`validate →
   install → lint → analyse → test → coverage floor → scanners`), then the **mutation floor as a job
-  of its own**, and aggregate all three in their own gate.
+  of its own**, and aggregate them in their own gate.
 
   The floor is a separate job because it is the one step whose cost is unlike the rest. Sharing the
   matrix job's budget it got the remainder, and on a pull request that rewrote two source files
   that remainder ran out mid-run — with no survivors found and seventeen of nineteen minutes spent.
   A job that exceeds `timeout-minutes` is recorded as *cancelled*, which the gate below blocks
   correctly and reports as a cancellation rather than as a floor that was measured and missed.
+
+  `php.yml` has one job more, **the databases**, off unless the caller passes `databases: true`,
+  which only the `php-database` variant does. It starts MariaDB and PostgreSQL beside the matrix
+  and runs the suite's `database` group against them, with a skip failing, so a repository whose
+  code executes SQL tests it on the engines it claims. The gate requires the job where it is on
+  and refuses it where it is off. rak200/workflow's
+  [RFC 0001](https://github.com/rak200/workflow/blob/master/docs/proposals/0001-databases-in-the-pipeline.md)
+  holds the measurements behind its shape.
 
 ```yaml
 jobs:

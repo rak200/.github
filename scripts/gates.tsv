@@ -95,6 +95,10 @@ php	mutation	composer install	gate		rak200/caster#11
 php	mutation	GitHub API quota left	report	${{ !cancelled() }}	-
 php	mutation	composer mutation — floor (changed lines)	gate	${{ github.event_name == 'pull_request' }}	rak200/utils#49
 php	mutation	composer mutation — floor (full)	gate	${{ github.event_name == 'workflow_dispatch' }}	rak200/utils#49
+php	database	Composer cache directory	setup		-
+php	database	composer install	gate	${{ inputs.databases }}	owed
+php	database	GitHub API quota left	report	${{ !cancelled() }}	-
+php	database	composer test — databases	gate	${{ inputs.databases }}	owed
 php	gate	Every job succeeded	aggregate		-
 js	matrix	npm ci	gate		rak200/ui#76
 js	matrix	The task vocabulary is declared	gate	env.IS_FLOOR == 'true'	rak200/ui#76
