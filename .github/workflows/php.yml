@@ -41,6 +41,14 @@ on:
         description: 'JSON array of PHP versions. The first is the floor: single-run steps ride it.'
         type: string
         default: '["8.4", "8.5"]'
+      databases:
+        description: >
+          Start MariaDB and PostgreSQL in a `database` job beside the matrix, and run the
+          suite's `database` group against them with every skip failing. The `php-database`
+          variant passes it, for a repository whose tests execute SQL on those engines
+          (rak200/workflow RFC 0001).
+        type: boolean
+        default: false
     secrets:
       CODECOV_TOKEN:
         required: false
@@ -648,12 +656,129 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' }}
         run: composer mutation
 
+  # The engines a `php-database` repository's suite runs against, in a job of their own
+  # beside the matrix. rak200/workflow RFC 0001 chose the placement after measuring each one
+  # in rak200/pipeline-lab:
+  #
+  #   - Beside the matrix it adds nothing to the gate's path. The whole job took 37 s against
+  #     88 s for rak200/sql-builder's PHP 8.4 job (e3). Inside the matrix, the engines would
+  #     have added about 8 s started by a step, and 15 s as services (e4).
+  #   - It runs the `database` group and nothing else, so `--fail-on-skipped` catches a DSN
+  #     that never arrived without failing anyone's other skips (e5). A case skips without its
+  #     DSN, which is right on a machine with no engines and wrong in a job that started them.
+  #   - Services, not a step: off the gate's path a step saves only runner time, about 7 s, and
+  #     services are a declaration the runner pulls, starts, health-checks and removes (e4, e7).
+  #
+  # No `needs`, so it starts with the matrix instead of after it. Off the variant the job is
+  # skipped, and `gate` compares that for equality too: a skip satisfies nothing where the job
+  # is required, and the job running where it is not required fails the gate as well.
+  database:
+    name: databases
+    if: ${{ inputs.databases }}
+    runs-on: ubuntu-latest
+    # e3 measured 37 s with a warm cache and 78 s cold; the rest is room for a suite that grows.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # A 1 s interval: Docker's health status then trails the engine by a second at most, and the
+    # runner reads it on its own backoff, about 0, 2, 6 and 14 s after the start. MariaDB answers
+    # in about 5 s and PostgreSQL by the 2 s look; a compose file's 5 s interval cost 11 s a job
+    # more in e1.
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_DATABASE: test
+          MARIADB_USER: test
+          MARIADB_PASSWORD: test
+          MARIADB_ROOT_PASSWORD: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 1s --health-timeout 3s --health-retries 120
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 1s --health-timeout 3s --health-retries 120
+    # What a case reads, the same in every repository (RFC 0001, open question 2). The prefix is
+    # there because the cases create and drop tables: a variable named for tests is unlikely to
+    # point at a real database by accident. The credentials are throwaway, for containers that
+    # live as long as this job.
+    env:
+      TEST_MARIADB_DSN: mysql:host=127.0.0.1;port=3306;dbname=test
+      TEST_POSTGRES_DSN: pgsql:host=127.0.0.1;port=5432;dbname=test
+      TEST_DATABASE_USER: test
+      TEST_DATABASE_PASSWORD: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      # The floor version, the way every single-run step rides it. No coverage driver: coverage
+      # is the matrix's to measure. The extensions literal already carries pdo_mysql and
+      # pdo_pgsql (e1).
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ fromJSON(inputs.php-versions)[0] }}
+          extensions: mbstring, bcmath
+          coverage: none
+          tools: composer:v2
+
+      # The key `mutation` and the matrix's floor leg already share. `composer install` took
+      # 66 s cold and 10 s warm in e3.
+      - name: Composer cache directory
+        id: composer-cache
+        run: |
+          echo "files=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+          echo "repo=$(composer config cache-repo-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.composer-cache.outputs.files }}
+            ${{ steps.composer-cache.outputs.repo }}
+          key: composer-ubuntu-latest-php${{ fromJSON(inputs.php-versions)[0] }}-${{ hashFiles('composer.json') }}
+          restore-keys: |
+            composer-ubuntu-latest-php${{ fromJSON(inputs.php-versions)[0] }}-
+
+      # The job's `if:` already decides whether this runs. It is repeated on the two gate steps
+      # because `gates.tsv` records a step's own condition, and without it the inventory would
+      # list them among the gates every PHP repository runs.
+      - name: composer install
+        if: ${{ inputs.databases }}
+        run: composer install --prefer-dist --no-progress
+
+      # The matrix job's quota line, for the same reason. rak200/.github#173
+      - name: GitHub API quota left
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api rate_limit --jq '.resources.core | "API quota for this repository: \(.used) of \(.limit) used, \(.remaining) left, resets at \(.reset | todate)"' \
+            || echo "the API quota could not be read"
+
+      # The suite's own verb, given arguments the way the matrix gives it `--coverage-clover`.
+      # Each flag refuses a run that would pass without having tested an engine:
+      #   --fail-on-skipped           a case whose DSN never arrived
+      #   --fail-on-empty-test-suite  a repository on the variant whose suite has no case in
+      #                               the `database` group, or names the group differently
+      #   --no-coverage               a phpunit.xml that asks for a report: with no driver here
+      #                               it warns, and the standard fails a run on a warning
+      - name: composer test — databases
+        if: ${{ inputs.databases }}
+        run: composer test -- --group database --fail-on-skipped --fail-on-empty-test-suite --no-coverage
+
   gate:
     name: gate
     # Load-bearing: without always() the gate is skipped when a needed job fails, and
     # a skipped required check counts as satisfied.
     if: always()
-    needs: [base, matrix, mutation]
+    needs: [base, matrix, mutation, database]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -662,6 +787,12 @@ jobs:
           echo "base:     ${{ needs.base.result }}"
           echo "matrix:   ${{ needs.matrix.result }}"
           echo "mutation: ${{ needs.mutation.result }}"
+          echo "database: ${{ needs.database.result }} (databases: ${{ inputs.databases }})"
+          # The database job is compared for equality as well, with what the variant expects of
+          # it: `success` where `databases` is on, `skipped` where it is off. Every other result
+          # fails either way, so a skip satisfies nothing where the job is required.
+          if [ "${{ inputs.databases }}" = "true" ]; then database=success; else database=skipped; fi
           [ "${{ needs.base.result }}" = "success" ] \
             && [ "${{ needs.matrix.result }}" = "success" ] \
-            && [ "${{ needs.mutation.result }}" = "success" ]
+            && [ "${{ needs.mutation.result }}" = "success" ] \
+            && [ "${{ needs.database.result }}" = "$database" ]
