@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.21.0](https://github.com/rak200/.github/compare/2.20.1...2.21.0) (2026-12-10)
+
+
+### Features
+
+* a database job beside the matrix, behind a `databases` input ([#187](https://github.com/rak200/.github/issues/187)) ([1921351](https://github.com/rak200/.github/commit/1921351626540e07197bfa34c02d936915b54bd7))
+
 ## [2.20.1](https://github.com/rak200/.github/compare/2.20.0...2.20.1) (2026-12-01)
 
 
