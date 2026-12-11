@@ -657,8 +657,8 @@ jobs:
         run: composer mutation
 
   # The engines a `php-database` repository's suite runs against, in a job of their own
-  # beside the matrix. rak200/workflow RFC 0001 chose the placement after measuring each one
-  # in rak200/pipeline-lab:
+  # beside the matrix. rak200/workflow RFC 0001 chose the placement after measuring each one,
+  # in the experiments it numbers e1 to e8:
   #
   #   - Beside the matrix it adds nothing to the gate's path. The whole job took 37 s against
   #     88 s for rak200/sql-builder's PHP 8.4 job (e3). Inside the matrix, the engines would
