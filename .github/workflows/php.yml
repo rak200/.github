@@ -90,7 +90,7 @@ jobs:
           submodules: recursive
           fetch-depth: 0   # Infection diffs against origin/master
 
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring, bcmath
@@ -599,7 +599,7 @@ jobs:
 
       # The floor version, the way every single-run step in `matrix` rides it: a mutation
       # score is a property of the code, not of the runtime it was measured on.
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ fromJSON(inputs.php-versions)[0] }}
           extensions: mbstring, bcmath
@@ -723,7 +723,7 @@ jobs:
       # The floor version, the way every single-run step rides it. No coverage driver: coverage
       # is the matrix's to measure. The extensions literal already carries pdo_mysql and
       # pdo_pgsql (e1).
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: ${{ fromJSON(inputs.php-versions)[0] }}
           extensions: mbstring, bcmath
