@@ -697,7 +697,7 @@ jobs:
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 1s --health-timeout 3s --health-retries 120
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_DB: test
           POSTGRES_USER: test
