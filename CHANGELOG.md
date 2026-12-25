@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.22.0](https://github.com/rak200/.github/compare/2.21.0...2.22.0) (2026-12-25)
+
+
+### Features
+
+* run the database job on MariaDB 12.3 ([#198](https://github.com/rak200/.github/issues/198)) ([8f3ee7f](https://github.com/rak200/.github/commit/8f3ee7f345600b843bf021fe37d2a776dd577184))
+
 ## [2.21.0](https://github.com/rak200/.github/compare/2.20.1...2.21.0) (2026-12-10)
 
 
