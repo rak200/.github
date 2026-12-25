@@ -686,7 +686,7 @@ jobs:
     # more in e1.
     services:
       mariadb:
-        image: mariadb:11.8
+        image: mariadb:12.3
         env:
           MARIADB_DATABASE: test
           MARIADB_USER: test
