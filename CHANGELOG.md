@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.0](https://github.com/rak200/.github/compare/2.22.0...2.23.0) (2026-12-25)
+
+
+### Features
+
+* run the database job on PostgreSQL 18 ([#200](https://github.com/rak200/.github/issues/200)) ([f19694e](https://github.com/rak200/.github/commit/f19694e4fb177b5b2e9b730daf5e6f34ac2c4bbe))
+
 ## [2.22.0](https://github.com/rak200/.github/compare/2.21.0...2.22.0) (2026-12-25)
 
 
